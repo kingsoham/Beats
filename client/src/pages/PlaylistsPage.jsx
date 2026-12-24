@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Play, ListMusic, Sparkles } from 'lucide-react';
+import { Plus, Play, ListMusic } from 'lucide-react';
 import { useAuthStore } from '../store/useAuthStore';
 import { useLibraryStore } from '../store/useLibraryStore';
 import { usePlayerStore } from '../store/usePlayerStore';
@@ -15,18 +15,18 @@ export default function PlaylistsPage() {
 
   if (!user) {
     return (
-      <div className="bento-card bg-gradient-to-br from-[#FFF2C6] via-[#FFE4DC] to-[#F1E6FF] p-10 text-center max-w-2xl mx-auto mt-8">
-        <div className="w-14 h-14 rounded-3xl bg-white mx-auto flex items-center justify-center shadow-sm mb-4">
-          <ListMusic className="w-7 h-7 text-[#8B5CF6]" />
+      <div className="bento-card bg-[#FAF0D7] p-10 text-center max-w-2xl mx-auto mt-8">
+        <div className="w-12 h-12 rounded-xl bg-white mx-auto flex items-center justify-center border border-stone-900/10 mb-4">
+          <ListMusic className="w-6 h-6 text-[#B45309]" />
         </div>
-        <h1 className="font-display font-bold text-2xl text-stone-900">Colorful Bento Playlists</h1>
+        <h1 className="font-display font-bold text-2xl text-stone-900">Playlists</h1>
         <p className="text-sm text-stone-600 mt-2 max-w-md mx-auto">
-          Sign in to create custom color-coded playlists, reorder tracks, and build your personal mixes.
+          Sign in to create custom playlists, reorder tracks, and organize your library.
         </p>
         <button
           type="button"
           onClick={() => openAuthModal('login')}
-          className="mt-6 px-6 py-2.5 rounded-full bg-[#18181B] text-white text-sm font-bold cursor-pointer"
+          className="mt-6 px-6 py-2.5 rounded-lg bg-[#18181B] text-white text-sm font-semibold cursor-pointer hover:bg-stone-800 transition-colors"
         >
           Sign In to Continue
         </button>
@@ -46,7 +46,7 @@ export default function PlaylistsPage() {
         <button
           type="button"
           onClick={() => setModalOpen(true)}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#18181B] hover:bg-stone-800 text-white text-sm font-bold cursor-pointer"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#18181B] hover:bg-stone-800 text-white text-sm font-semibold cursor-pointer transition-colors"
         >
           <Plus className="w-4 h-4" />
           <span>New Playlist</span>
@@ -54,16 +54,16 @@ export default function PlaylistsPage() {
       </div>
 
       {playlists.length === 0 ? (
-        <div className="bento-card bg-[#DCF8EA] p-10 text-center">
-          <Sparkles className="w-8 h-8 text-[#10B981] mx-auto mb-3" />
+        <div className="bento-card bg-[#E3F2EA] p-10 text-center">
+          <ListMusic className="w-8 h-8 text-[#0F766E] mx-auto mb-3" />
           <h2 className="font-display font-bold text-lg text-stone-900">No playlists yet</h2>
           <p className="text-xs text-stone-600 mt-1">
-            Create your first colorful Bento playlist and add tracks from Discover or Explore.
+            Create your first playlist and add tracks from Discover or Search.
           </p>
           <button
             type="button"
             onClick={() => setModalOpen(true)}
-            className="mt-4 px-5 py-2 rounded-full bg-[#10B981] text-white text-xs font-bold cursor-pointer"
+            className="mt-4 px-5 py-2 rounded-lg bg-[#0F766E] text-white text-xs font-semibold cursor-pointer hover:bg-[#0D625B] transition-colors"
           >
             Create First Playlist
           </button>
@@ -80,7 +80,7 @@ export default function PlaylistsPage() {
               >
                 <div className="flex items-start justify-between gap-3">
                   <Link to={`/playlists/${pl._id}`} className="flex-1 min-w-0">
-                    <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold ${theme.pill}`}>
+                    <span className={`inline-block px-2 py-0.5 rounded-md text-[11px] font-semibold ${theme.pill}`}>
                       {pl.tracks?.length || 0} tracks
                     </span>
                     <h2 className="font-display font-bold text-xl text-stone-900 truncate mt-2 hover:underline">
@@ -107,16 +107,16 @@ export default function PlaylistsPage() {
                 <div className="mt-5 flex items-center justify-between">
                   <Link
                     to={`/playlists/${pl._id}`}
-                    className="text-xs font-bold text-stone-800 hover:underline"
+                    className="text-xs font-semibold text-stone-800 hover:underline"
                   >
-                    Open & Edit →
+                    Open and Edit
                   </Link>
 
                   {pl.tracks?.length > 0 && (
                     <button
                       type="button"
                       onClick={() => playTrack(pl.tracks[0], pl.tracks)}
-                      className={`w-10 h-10 rounded-full ${theme.accent} flex items-center justify-center shadow-sm cursor-pointer hover:scale-105 transition-transform`}
+                      className={`w-9 h-9 rounded-lg ${theme.accent} flex items-center justify-center cursor-pointer`}
                       title="Play playlist"
                     >
                       <Play className="w-4 h-4 fill-current ml-0.5" />

@@ -20,12 +20,33 @@ const userSchema = new mongoose.Schema({
   },
   passwordHash: {
     type: String,
-    required: true,
+    required() {
+      return this.authProvider !== 'google';
+    },
+    default: '',
+  },
+  authProvider: {
+    type: String,
+    enum: ['local', 'google'],
+    default: 'local',
+  },
+  googleId: {
+    type: String,
+    default: '',
+    index: true,
+  },
+  avatarUrl: {
+    type: String,
+    default: '',
   },
   avatarColor: {
     type: String,
     enum: AVATAR_COLORS,
     default: () => AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)],
+  },
+  tokenVersion: {
+    type: Number,
+    default: 0,
   },
   createdAt: {
     type: Date,
@@ -39,6 +60,8 @@ userSchema.methods.toSafeJSON = function toSafeJSON() {
     name: this.name,
     email: this.email,
     avatarColor: this.avatarColor,
+    avatarUrl: this.avatarUrl || '',
+    authProvider: this.authProvider || 'local',
     createdAt: this.createdAt,
   };
 };

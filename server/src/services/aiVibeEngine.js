@@ -200,12 +200,11 @@ function detectTrackMood(track) {
   const fallbackArtist = (track.artist || '').trim();
   return {
     id: 'signature',
-    label: fallbackGenre && fallbackGenre !== 'YouTube' ? `${fallbackGenre} Vibe` : 'Artist Radio',
+    label: fallbackGenre ? `${fallbackGenre} Vibe` : 'Artist Radio',
     color: 'lilac',
     matchedKeywords: [],
     queries: [
-      [fallbackArtist, fallbackGenre !== 'YouTube' ? fallbackGenre : ''].filter(Boolean).join(' ') ||
-        'indie electronic',
+      [fallbackArtist, fallbackGenre].filter(Boolean).join(' ') || 'indie electronic',
     ],
   };
 }
@@ -222,7 +221,7 @@ function analyzeTasteProfile(tracks = []) {
       moodCounts[detected.id] = (moodCounts[detected.id] || 0) + 1;
     }
     if (t.artist) artistCounts[t.artist] = (artistCounts[t.artist] || 0) + 1;
-    if (t.genre && t.genre !== 'YouTube') {
+    if (t.genre) {
       genreCounts[t.genre] = (genreCounts[t.genre] || 0) + 1;
     }
   }
@@ -336,7 +335,7 @@ async function askGeminiForVibe({ currentTrack, tasteProfile }) {
   }
 }
 
-async function getAiNextTracks({ currentTrack, userId, excludeIds = [], source = 'auto' } = {}) {
+async function getAiNextTracks({ currentTrack, userId, excludeIds = [] } = {}) {
   const userTracks = await loadUserTasteTracks(userId);
   const tasteProfile = analyzeTasteProfile(
     currentTrack ? [currentTrack, ...userTracks] : userTracks
@@ -372,7 +371,7 @@ async function getAiNextTracks({ currentTrack, userId, excludeIds = [], source =
       ? `Matched "${currentTrack.title}" to ${moodLabel} vibes`
       : `Tailored to your ${moodLabel} listening taste`);
 
-  const searchRes = await searchTracks({ query: queryUsed, limit: 12, source });
+  const searchRes = await searchTracks({ query: queryUsed, limit: 12 });
   const excluded = new Set([
     ...(Array.isArray(excludeIds) ? excludeIds : []),
     ...(currentTrack?.trackId ? [currentTrack.trackId] : []),
@@ -409,7 +408,7 @@ async function getAiNextTracks({ currentTrack, userId, excludeIds = [], source =
   };
 }
 
-async function getTasteInsights({ userId, source = 'auto' } = {}) {
+async function getTasteInsights({ userId } = {}) {
   const userTracks = await loadUserTasteTracks(userId);
   const tasteProfile = analyzeTasteProfile(userTracks);
   const seedMood = MOOD_PROFILES[tasteProfile.dominantMood.id] || MOOD_PROFILES.chill;
@@ -417,7 +416,7 @@ async function getTasteInsights({ userId, source = 'auto' } = {}) {
     ? `${tasteProfile.topArtists[0].name} ${seedMood.queries[0]}`
     : seedMood.queries[0];
 
-  const rec = await searchTracks({ query: seedQuery, limit: 6, source });
+  const rec = await searchTracks({ query: seedQuery, limit: 6 });
 
   return {
     tasteProfile,

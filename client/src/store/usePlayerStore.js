@@ -24,36 +24,9 @@ export const usePlayerStore = create((set, get) => ({
   currentTime: 0,
   duration: 0,
   queueOpen: false,
-  videoMode: readBoolPref('bentobeats_video_mode', true),
   aiAutoDj: readBoolPref('bentobeats_ai_dj', true),
   aiStatus: null,
   aiLoading: false,
-
-  setVideoMode: (nextMode) => {
-    try {
-      localStorage.setItem('bentobeats_video_mode', String(Boolean(nextMode)));
-    } catch {
-      // ignore storage failure
-    }
-    const { currentTrack, queue } = get();
-    if (!nextMode && currentTrack?.source === 'youtube') {
-      const audioQueue = queue.filter((t) => t.source !== 'youtube');
-      set({
-        videoMode: false,
-        currentTrack: null,
-        queue: audioQueue,
-        queueIndex: -1,
-        isPlaying: false,
-        currentTime: 0,
-      });
-      return;
-    }
-    set({ videoMode: Boolean(nextMode) });
-  },
-
-  toggleVideoMode: () => {
-    get().setVideoMode(!get().videoMode);
-  },
 
   toggleAiAutoDj: () => {
     const next = !get().aiAutoDj;
@@ -72,14 +45,13 @@ export const usePlayerStore = create((set, get) => ({
     if (!track || get().aiLoading) return [];
     set({ aiLoading: true });
     try {
-      const { queue, queueIndex, videoMode } = get();
+      const { queue } = get();
       const excludeIds = queue.map((t) => t.trackId);
       const res = await apiRequest('/api/ai/next-tracks', {
         method: 'POST',
         body: JSON.stringify({
           currentTrack: track,
           excludeIds,
-          source: videoMode ? 'auto' : 'audio',
         }),
       });
 

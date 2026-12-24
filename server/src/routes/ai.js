@@ -6,13 +6,11 @@ const router = express.Router();
 
 router.post('/next-tracks', optionalAuth, async (req, res, next) => {
   try {
-    const { currentTrack = null, excludeIds = [], source = 'auto' } = req.body || {};
-    const effectiveSource = source === 'audio' ? 'audio' : 'auto';
+    const { currentTrack = null, excludeIds = [] } = req.body || {};
     const result = await getAiNextTracks({
       currentTrack,
       userId: req.userId,
       excludeIds,
-      source: effectiveSource,
     });
     return res.json(result);
   } catch (err) {
@@ -22,8 +20,7 @@ router.post('/next-tracks', optionalAuth, async (req, res, next) => {
 
 router.get('/taste-profile', optionalAuth, async (req, res, next) => {
   try {
-    const source = req.query.source === 'audio' ? 'audio' : 'auto';
-    const insights = await getTasteInsights({ userId: req.userId, source });
+    const insights = await getTasteInsights({ userId: req.userId });
     return res.json(insights);
   } catch (err) {
     return next(err);

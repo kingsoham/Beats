@@ -1,60 +1,71 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { Search, Sparkles, Database, Youtube } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Search, Database, User, Disc3 } from 'lucide-react';
 import { apiRequest } from '../api/client';
+import { useAuthStore } from '../store/useAuthStore';
 import { usePlayerStore } from '../store/usePlayerStore';
+import { saveSearchQuery } from '../utils/searchHistory';
 import TrackRow from '../components/TrackRow';
 import { getBentoTheme } from '../utils/bentoColors';
 
 const QUICK_MOODS = [
-  { label: 'Synthwave', query: 'synthwave', color: 'coral' },
-  { label: 'Lo-Fi Beats', query: 'lofi beats', color: 'mint' },
-  { label: 'Indie Pop', query: 'indie pop', color: 'amber' },
-  { label: 'Nu Jazz', query: 'jazz', color: 'sky' },
-  { label: 'Electronic', query: 'electronic', color: 'lilac' },
+  { label: 'Bollywood Hits', query: 'arijit singh hindi hits', color: 'coral' },
+  { label: 'Lo-Fi Beats', query: 'lofi chill hindi beats', color: 'mint' },
+  { label: 'Indie Pop', query: 'indian indie pop', color: 'amber' },
+  { label: 'Punjabi', query: 'punjabi hits', color: 'sky' },
+  { label: 'Electronic', query: 'electronic dance hits', color: 'lilac' },
 ];
 
-const SOURCE_FILTERS = [
-  { id: 'auto', label: 'All Sources' },
-  { id: 'youtube', label: 'YouTube Full' },
-  { id: 'audius', label: 'Audius Full' },
-  { id: 'jamendo', label: 'Jamendo' },
-  { id: 'itunes', label: '30s Previews' },
+const LANGUAGES = [
+  { id: '', label: 'All Languages' },
+  { id: 'hindi', label: 'Hindi' },
+  { id: 'english', label: 'English' },
+  { id: 'punjabi', label: 'Punjabi' },
+  { id: 'tamil', label: 'Tamil' },
+  { id: 'telugu', label: 'Telugu' },
 ];
 
 export default function SearchPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const videoMode = usePlayerStore((s) => s.videoMode);
+  const navigate = useNavigate();
+  const user = useAuthStore((s) => s.user);
   const aiAutoDj = usePlayerStore((s) => s.aiAutoDj);
+
   const initialQ = searchParams.get('q') || '';
   const initialGenre = searchParams.get('genre') || '';
-  const initialSource = searchParams.get('source') || 'auto';
+  const initialLanguage = searchParams.get('language') || '';
 
   const [query, setQuery] = useState(initialQ);
   const [results, setResults] = useState([]);
-  const [meta, setMeta] = useState({
-    provider: '',
-    cached: false,
-    youtubeConfigured: false,
-  });
+  const [artists, setArtists] = useState([]);
+  const [albums, setAlbums] = useState([]);
+  const [didYouMean, setDidYouMean] = useState(null);
+  const [meta, setMeta] = useState({ provider: '', cached: false });
   const [loading, setLoading] = useState(false);
 
-  const runSearch = async (qValue, genreValue = '', sourceValue = 'auto') => {
+  const runSearch = async (qValue, genreValue = '', langValue = '') => {
     setLoading(true);
     try {
       const params = new URLSearchParams();
       if (qValue) params.set('q', qValue);
       if (genreValue) params.set('genre', genreValue);
-      const effectiveSource =
-        sourceValue === 'auto' && !videoMode ? 'audio' : sourceValue;
-      if (effectiveSource && effectiveSource !== 'auto') params.set('source', effectiveSource);
+      if (langValue) params.set('language', langValue);
       params.set('limit', '18');
-      const data = await apiRequest(`/api/music/search?${params.toString()}`);
-      setResults(data.tracks || []);
+
+      const [searchData, acData] = await Promise.all([
+        apiRequest(`/api/music/search?${params.toString()}`),
+        qValue
+          ? apiRequest(`/api/music/autocomplete?q=${encodeURIComponent(qValue)}`).catch(() => null)
+          : Promise.resolve(null),
+      ]);
+
+      setResults(searchData.tracks || []);
+      setArtists(acData?.artists || []);
+      setAlbums(acData?.albums || []);
+      setDidYouMean(acData?.didYouMean || null);
       setMeta({
-        provider: data.provider || 'api',
-        cached: Boolean(data.cached),
-        youtubeConfigured: Boolean(data.youtubeConfigured),
+        provider: searchData.provider || 'jiosaavn',
+        cached: Boolean(searchData.cached),
       });
     } finally {
       setLoading(false);
@@ -62,12 +73,12 @@ export default function SearchPage() {
   };
 
   useEffect(() => {
-    const q = searchParams.get('q') || 'indie electronic';
+    const q = searchParams.get('q') || 'trending hindi hits';
     const g = searchParams.get('genre') || '';
-    const src = searchParams.get('source') || 'auto';
+    const lang = searchParams.get('language') || '';
     setQuery(searchParams.get('q') || '');
-    runSearch(q, g, src);
-  }, [searchParams, videoMode]);
+    runSearch(q, g, lang);
+  }, [searchParams]);
 
   const updateParams = (patch) => {
     const next = new URLSearchParams(searchParams);
@@ -78,36 +89,41 @@ export default function SearchPage() {
     setSearchParams(next);
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    updateParams({ q: query.trim() || '' });
+    const clean = query.trim();
+    if (clean) {
+      await saveSearchQuery(clean, Boolean(user));
+    }
+    updateParams({ q: clean || '' });
   };
 
   return (
     <div className="space-y-5">
-      <div className="bento-card bg-[#DFF1FF] p-6">
+      <div className="bento-card bg-[#E4EEF5] p-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="font-display font-bold text-2xl text-stone-900">Explore Catalog</h1>
+            <h1 className="font-display font-bold text-2xl text-stone-900">Search Catalog</h1>
             <p className="text-xs text-stone-600 mt-0.5">
-              Proxied & cached through Express + MongoDB TrackCache
+              Find full-length tracks, artists, and albums
             </p>
           </div>
 
           <form onSubmit={handleSubmit} className="flex items-center gap-2 w-full md:w-auto">
             <div className="relative flex-1 md:w-80">
-              <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-stone-500 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="search"
+                aria-label="Search artist, track, or album"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search artist, track, album..."
-                className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white border border-stone-900/10 text-sm focus:outline-none focus:ring-2 focus:ring-[#0EA5E9]/40"
+                placeholder="Search artist, track, album"
+                className="w-full pl-9 pr-4 py-2.5 rounded-lg bg-white border border-stone-900/15 text-sm text-stone-900 placeholder:text-stone-500"
               />
             </div>
             <button
               type="submit"
-              className="px-5 py-2.5 rounded-2xl bg-[#18181B] text-white text-sm font-bold hover:bg-stone-800 cursor-pointer"
+              className="px-5 py-2.5 rounded-lg bg-[#18181B] text-white text-sm font-semibold hover:bg-stone-800 cursor-pointer transition-colors"
             >
               Search
             </button>
@@ -122,80 +138,114 @@ export default function SearchPage() {
                 key={m.label}
                 type="button"
                 onClick={() => updateParams({ q: m.query, genre: m.label })}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-bold ${theme.bg} border border-stone-900/10 hover:scale-105 transition-transform cursor-pointer`}
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold ${theme.bg} border border-stone-900/12 hover:border-stone-900/30 transition-colors cursor-pointer`}
               >
                 {m.label}
               </button>
             );
           })}
           {meta.provider && (
-            <span className="ml-auto inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/80 text-[11px] font-semibold text-stone-700">
-              <Database className="w-3 h-3 text-[#0EA5E9]" />
-              Source: {meta.provider} {meta.cached ? '(MongoDB Cache Hit)' : '(Live Fetch)'}
+            <span className="ml-auto inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white text-[11px] font-medium text-stone-700 border border-stone-900/10">
+              <Database className="w-3 h-3 text-[#0369A1]" />
+              {meta.cached ? 'Cached result' : 'Live search'}
             </span>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-stone-900/10">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-stone-500 mr-1">
-            Provider:
+        <div className="flex flex-wrap items-center gap-1.5 mt-3 pt-3 border-t border-stone-900/10">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-600 mr-1">
+            Language:
           </span>
-          {SOURCE_FILTERS.map((sf) => {
-            const active = initialSource === sf.id;
+          {LANGUAGES.map((lang) => {
+            const active = initialLanguage === lang.id;
             return (
               <button
-                key={sf.id}
+                key={lang.id || 'all'}
                 type="button"
-                onClick={() => updateParams({ source: sf.id === 'auto' ? '' : sf.id })}
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                onClick={() => updateParams({ language: lang.id })}
+                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
                   active
                     ? 'bg-[#18181B] text-white'
-                    : 'bg-white/80 text-stone-700 hover:bg-white'
+                    : 'bg-white text-stone-700 border border-stone-900/12 hover:border-stone-900/30'
                 }`}
               >
-                {sf.id === 'youtube' && <Youtube className="w-3.5 h-3.5 text-[#FF5E3A]" />}
-                <span>{sf.label}</span>
+                {lang.label}
               </button>
             );
           })}
         </div>
       </div>
 
-      {initialSource === 'youtube' && !meta.youtubeConfigured && !loading && (
-        <div className="bento-card bg-[#FFE4DC] p-4 flex items-center gap-3 text-xs text-stone-800">
-          <Youtube className="w-5 h-5 text-[#FF5E3A] shrink-0" />
-          <p>
-            <strong>YouTube API key not set yet:</strong> add{' '}
-            <code className="px-1.5 py-0.5 rounded bg-white/80 font-mono">YOUTUBE_API_KEY</code>{' '}
-            to <code className="px-1.5 py-0.5 rounded bg-white/80 font-mono">server/.env</code> and
-            restart the backend to stream full-length YouTube music tracks in the embedded player.
-          </p>
+      {didYouMean && !loading && (
+        <div className="bento-card bg-[#FAF0D7] px-5 py-3 text-sm flex items-center gap-2">
+          <span className="text-stone-700">Did you mean:</span>
+          <button
+            type="button"
+            onClick={() => updateParams({ q: didYouMean, genre: '' })}
+            className="font-semibold text-[#9A2F16] hover:underline cursor-pointer"
+          >
+            {didYouMean}
+          </button>
         </div>
       )}
 
-      <div className="bento-card bg-white p-6">
-        {initialGenre && (
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFF2C6] text-[#B45309] text-xs font-bold mb-4">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>{initialGenre}</span>
+      {/* Matching Artists */}
+      {!loading && artists.length > 0 && (
+        <section className="bento-card bg-white p-6">
+          <h2 className="font-display font-bold text-lg text-stone-900 mb-3">Artists</h2>
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+            {artists.map((artist) => (
+              <button
+                key={artist.id}
+                type="button"
+                onClick={() => navigate(`/artist/${encodeURIComponent(artist.id)}`)}
+                className="flex flex-col items-center text-center p-3 rounded-lg bg-[#FAF9F5] border border-stone-900/10 hover:border-stone-900/30 transition-colors cursor-pointer"
+              >
+                {artist.image ? (
+                  <img
+                    src={artist.image}
+                    alt={artist.name}
+                    className="w-16 h-16 rounded-full object-cover bg-stone-200 mb-2 border border-stone-900/10"
+                  />
+                ) : (
+                  <span className="w-16 h-16 rounded-full bg-stone-200 flex items-center justify-center mb-2">
+                    <User className="w-6 h-6 text-stone-500" />
+                  </span>
+                )}
+                <p className="text-xs font-semibold text-stone-900 truncate w-full">{artist.name}</p>
+                <p className="text-[11px] text-stone-600 truncate w-full">{artist.description}</p>
+              </button>
+            ))}
           </div>
-        )}
+        </section>
+      )}
+
+      {/* Songs */}
+      <section>
+        <div className="flex items-center justify-between gap-2 pb-3 mb-2 border-b border-stone-900/10">
+          <h2 className="font-display font-bold text-xl text-stone-900">Songs</h2>
+          {initialGenre && (
+            <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-[#FAF0D7] text-[#78350F] text-xs font-semibold">
+              {initialGenre}
+            </span>
+          )}
+        </div>
 
         {loading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 animate-pulse">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {[...Array(6)].map((_, i) => (
-              <div key={i} className="h-16 rounded-2xl bg-stone-100" />
+              <div key={i} className="h-16 rounded-lg bg-stone-200/70" />
             ))}
           </div>
         ) : results.length === 0 ? (
           <div className="text-center py-12">
             <p className="font-display font-bold text-lg text-stone-900">No matching tracks found</p>
-            <p className="text-xs text-stone-500 mt-1">
-              Try another artist, song title, or switch provider above.
+            <p className="text-xs text-stone-600 mt-1">
+              Try another artist or song title.
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-0.5">
             {results.map((track, idx) => (
               <TrackRow
                 key={track.trackId}
@@ -206,7 +256,40 @@ export default function SearchPage() {
             ))}
           </div>
         )}
-      </div>
+      </section>
+
+      {/* Matching Albums */}
+      {!loading && albums.length > 0 && (
+        <section className="bento-card bg-white p-6">
+          <h2 className="font-display font-bold text-lg text-stone-900 mb-3">Albums</h2>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+            {albums.map((album) => (
+              <button
+                key={album.id}
+                type="button"
+                onClick={() => updateParams({ q: album.title, genre: '' })}
+                className="bento-card-interactive bg-[#FAF9F5] rounded-lg p-2.5 text-left border border-stone-900/10 cursor-pointer"
+              >
+                <div className="aspect-square rounded-md overflow-hidden bg-stone-200 mb-2 flex items-center justify-center">
+                  {album.image ? (
+                    <img
+                      src={album.image}
+                      alt={album.title}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <Disc3 className="w-6 h-6 text-stone-500" />
+                  )}
+                </div>
+                <p className="text-xs font-semibold text-stone-900 truncate">{album.title}</p>
+                <p className="text-[11px] text-stone-600 truncate">
+                  {[album.artist, album.year].filter(Boolean).join(' ') || 'Album'}
+                </p>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

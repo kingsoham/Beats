@@ -29,7 +29,7 @@ export default function PlaylistModal({ open, onClose, onSubmit, initial = null 
           <h2 className="font-display font-bold text-lg text-stone-900">
             {initial ? 'Edit Playlist' : 'New Bento Playlist'}
           </h2>
-          <button type="button" onClick={onClose} className="p-1.5 rounded-full hover:bg-white/60 cursor-pointer">
+          <button type="button" onClick={onClose} className="p-1.5 rounded-lg hover:bg-white/60 cursor-pointer">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -67,8 +67,8 @@ export default function PlaylistModal({ open, onClose, onSubmit, initial = null 
                   type="button"
                   onClick={() => setAccentColor(key)}
                   title={BENTO_PALETTE[key].label}
-                  className={`w-8 h-8 rounded-full ${BENTO_PALETTE[key].dot} cursor-pointer transition-transform ${
-                    accentColor === key ? 'ring-2 ring-offset-2 ring-stone-900 scale-110' : 'opacity-75 hover:opacity-100'
+                  className={`w-8 h-8 rounded-lg ${BENTO_PALETTE[key].dot} cursor-pointer ${
+                    accentColor === key ? 'ring-2 ring-offset-2 ring-stone-900' : 'opacity-75 hover:opacity-100'
                   }`}
                 />
               ))}

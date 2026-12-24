@@ -1,17 +1,104 @@
-import { useState } from 'react';
-import { X, Disc3 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { X } from 'lucide-react';
 import { useAuthStore } from '../store/useAuthStore';
 import { useLibraryStore } from '../store/useLibraryStore';
+import { apiRequest } from '../api/client';
 
 export default function AuthModal() {
-  const { authModalOpen, authMode, setAuthMode, closeAuthModal, login, signup } = useAuthStore();
+  const {
+    authModalOpen,
+    authMode,
+    setAuthMode,
+    closeAuthModal,
+    login,
+    signup,
+    loginWithGoogle,
+  } = useAuthStore();
   const fetchLibrary = useLibraryStore((s) => s.fetchLibrary);
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [consentChecked, setConsentChecked] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [googleConfig, setGoogleConfig] = useState({ loaded: false, enabled: false, clientId: '' });
+
+  const googleBtnRef = useRef(null);
+
+  useEffect(() => {
+    if (!authModalOpen) return undefined;
+    let active = true;
+    apiRequest('/api/auth/config')
+      .then((res) => {
+        if (!active) return;
+        setGoogleConfig({
+          loaded: true,
+          enabled: Boolean(res?.googleEnabled && res?.googleClientId),
+          clientId: res?.googleClientId || '',
+        });
+      })
+      .catch(() => {
+        if (!active) return;
+        setGoogleConfig({ loaded: true, enabled: false, clientId: '' });
+      });
+    return () => {
+      active = false;
+    };
+  }, [authModalOpen]);
+
+  useEffect(() => {
+    if (!authModalOpen || !googleConfig.enabled || !googleConfig.clientId) return undefined;
+
+    let cancelled = false;
+    let attempts = 0;
+
+    const initGoogleButton = () => {
+      if (cancelled || !googleBtnRef.current) return;
+      if (!window.google?.accounts?.id) {
+        if (attempts < 20) {
+          attempts += 1;
+          setTimeout(initGoogleButton, 200);
+        }
+        return;
+      }
+
+      window.google.accounts.id.initialize({
+        client_id: googleConfig.clientId,
+        callback: async (response) => {
+          if (!response?.credential) {
+            setError('Google sign-in did not return a credential.');
+            return;
+          }
+          setError('');
+          setSubmitting(true);
+          try {
+            await loginWithGoogle(response.credential);
+            await fetchLibrary();
+          } catch (err) {
+            setError(err?.message || 'Google sign-in failed');
+          } finally {
+            setSubmitting(false);
+          }
+        },
+      });
+
+      googleBtnRef.current.replaceChildren();
+      window.google.accounts.id.renderButton(googleBtnRef.current, {
+        theme: 'outline',
+        size: 'large',
+        width: 340,
+        text: 'continue_with',
+        shape: 'rectangular',
+      });
+    };
+
+    initGoogleButton();
+    return () => {
+      cancelled = true;
+    };
+  }, [authModalOpen, googleConfig, loginWithGoogle, fetchLibrary]);
 
   if (!authModalOpen) return null;
 
@@ -19,6 +106,10 @@ export default function AuthModal() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSignup && !consentChecked) {
+      setError('Please tick the consent box to create an account.');
+      return;
+    }
     setError('');
     setSubmitting(true);
     try {
@@ -30,6 +121,7 @@ export default function AuthModal() {
       await fetchLibrary();
       setName('');
       setPassword('');
+      setConsentChecked(false);
     } catch (err) {
       setError(err.message || 'Authentication failed');
     } finally {
@@ -38,13 +130,15 @@ export default function AuthModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-stone-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-white rounded-3xl border border-stone-900/12 shadow-2xl overflow-hidden">
-        <div className="bg-[#FFE4DC] px-6 py-5 flex items-center justify-between border-b border-stone-900/10">
+    <div className="fixed inset-0 z-50 bg-stone-900/45 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="w-full max-w-md bg-white rounded-xl border border-stone-900/15 shadow-2xl overflow-hidden">
+        <div className="bg-[#FBEAE4] px-6 py-5 flex items-center justify-between border-b border-stone-900/10">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-2xl bg-[#FF6B4A] text-white flex items-center justify-center">
-              <Disc3 className="w-5 h-5" />
-            </div>
+            <img
+              src="/logo.png"
+              alt="BentoBeats logo"
+              className="w-9 h-9 rounded-lg object-contain bg-white border border-stone-900/10 p-0.5"
+            />
             <div>
               <h2 className="font-display font-bold text-lg text-stone-900">
                 {isSignup ? 'Create your account' : 'Welcome back'}
@@ -57,80 +151,135 @@ export default function AuthModal() {
           <button
             type="button"
             onClick={closeAuthModal}
-            className="p-1.5 rounded-full hover:bg-white/60 cursor-pointer"
+            aria-label="Close sign in dialog"
+            className="p-1.5 rounded-lg hover:bg-white/70 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <div className="p-6 space-y-4">
           {error && (
-            <div className="px-3.5 py-2.5 rounded-2xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700">
+            <div className="px-3.5 py-2.5 rounded-lg bg-red-50 border border-red-200 text-xs font-semibold text-red-700">
               {error}
             </div>
           )}
 
-          {isSignup && (
-            <div>
-              <label className="block text-xs font-bold text-stone-600 mb-1">Display Name</label>
-              <input
-                type="text"
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Alex Rivera"
-                className="w-full px-3.5 py-2.5 rounded-2xl bg-[#FAF9F5] border border-stone-900/12 text-sm focus:outline-none focus:ring-2 focus:ring-[#FF6B4A]/40"
-              />
+          {googleConfig.enabled ? (
+            <div className="flex justify-center min-h-[44px]" ref={googleBtnRef} />
+          ) : (
+            googleConfig.loaded && (
+              <p className="text-[11px] text-stone-600 bg-[#FAF9F5] border border-stone-900/10 rounded-lg px-3 py-2">
+                Google Sign-In is ready on the backend. Add{' '}
+                <code className="font-mono font-semibold text-stone-800">GOOGLE_CLIENT_ID</code>{' '}
+                to <code className="font-mono font-semibold text-stone-800">server/.env</code> and
+                restart the server to enable it.
+              </p>
+            )
+          )}
+
+          {googleConfig.enabled && (
+            <div className="flex items-center gap-3 text-[11px] font-semibold text-stone-500 uppercase">
+              <span className="h-px flex-1 bg-stone-900/12" />
+              <span>or</span>
+              <span className="h-px flex-1 bg-stone-900/12" />
             </div>
           )}
 
-          <div>
-            <label className="block text-xs font-bold text-stone-600 mb-1">Email</label>
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="alex@example.com"
-              className="w-full px-3.5 py-2.5 rounded-2xl bg-[#FAF9F5] border border-stone-900/12 text-sm focus:outline-none focus:ring-2 focus:ring-[#FF6B4A]/40"
-            />
-          </div>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {isSignup && (
+              <div>
+                <label className="block text-xs font-bold text-stone-700 mb-1">Display Name</label>
+                <input
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Alex Rivera"
+                  className="w-full px-3.5 py-2.5 rounded-lg bg-[#FAF9F5] border border-stone-900/15 text-sm"
+                />
+              </div>
+            )}
 
-          <div>
-            <label className="block text-xs font-bold text-stone-600 mb-1">Password</label>
-            <input
-              type="password"
-              required
-              minLength={6}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="At least 6 characters"
-              className="w-full px-3.5 py-2.5 rounded-2xl bg-[#FAF9F5] border border-stone-900/12 text-sm focus:outline-none focus:ring-2 focus:ring-[#FF6B4A]/40"
-            />
-          </div>
+            <div>
+              <label className="block text-xs font-bold text-stone-700 mb-1">Email</label>
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="alex@example.com"
+                className="w-full px-3.5 py-2.5 rounded-lg bg-[#FAF9F5] border border-stone-900/15 text-sm"
+              />
+            </div>
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full py-3 rounded-2xl bg-[#18181B] hover:bg-stone-800 text-white text-sm font-bold transition-colors cursor-pointer disabled:opacity-50"
-          >
-            {submitting ? 'Please wait...' : isSignup ? 'Join BentoBeats' : 'Sign In'}
-          </button>
+            <div>
+              <label className="block text-xs font-bold text-stone-700 mb-1">Password</label>
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="At least 6 characters"
+                className="w-full px-3.5 py-2.5 rounded-lg bg-[#FAF9F5] border border-stone-900/15 text-sm"
+              />
+            </div>
 
-          <p className="text-center text-xs text-stone-500">
-            {isSignup ? 'Already have an account?' : 'New to BentoBeats?'}{' '}
+            {isSignup && (
+              <label className="flex items-start gap-2 text-xs text-stone-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={consentChecked}
+                  onChange={(e) => setConsentChecked(e.target.checked)}
+                  required
+                  className="mt-0.5 accent-[#D94826]"
+                />
+                <span>
+                  I agree to the{' '}
+                  <Link
+                    to="/privacy"
+                    onClick={closeAuthModal}
+                    className="font-semibold text-[#D94826] hover:underline"
+                  >
+                    Privacy Policy
+                  </Link>{' '}
+                  and{' '}
+                  <Link
+                    to="/terms"
+                    onClick={closeAuthModal}
+                    className="font-semibold text-[#D94826] hover:underline"
+                  >
+                    Terms and Conditions
+                  </Link>
+                  , and consent to storing my name, email, and library data to run my account.
+                </span>
+              </label>
+            )}
+
             <button
-              type="button"
-              onClick={() => {
-                setError('');
-                setAuthMode(isSignup ? 'login' : 'signup');
-              }}
-              className="font-bold text-[#FF6B4A] hover:underline cursor-pointer"
+              type="submit"
+              disabled={submitting || (isSignup && !consentChecked)}
+              className="w-full py-3 rounded-lg bg-[#18181B] hover:bg-stone-800 text-white text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50"
             >
-              {isSignup ? 'Sign In' : 'Create one'}
+              {submitting ? 'Please wait...' : isSignup ? 'Create Account' : 'Sign In'}
             </button>
-          </p>
-        </form>
+
+            <p className="text-center text-xs text-stone-600">
+              {isSignup ? 'Already have an account?' : 'New to BentoBeats?'}{' '}
+              <button
+                type="button"
+                onClick={() => {
+                  setError('');
+                  setAuthMode(isSignup ? 'login' : 'signup');
+                }}
+                className="font-semibold text-[#D94826] hover:underline cursor-pointer"
+              >
+                {isSignup ? 'Sign In' : 'Create one'}
+              </button>
+            </p>
+          </form>
+        </div>
       </div>
     </div>
   );

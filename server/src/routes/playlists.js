@@ -62,24 +62,32 @@ router.get('/:id', async (req, res, next) => {
 
 router.patch('/:id', async (req, res, next) => {
   try {
-    const playlist = await findOwnedPlaylist(req.params.id, req.userId);
     const { name, description, accentColor } = req.body || {};
+    const update = {};
 
     if (name !== undefined) {
       if (!String(name).trim()) {
         return res.status(400).json({ error: 'Playlist name cannot be empty' });
       }
-      playlist.name = String(name).trim();
+      update.name = String(name).trim();
     }
     if (description !== undefined) {
-      playlist.description = String(description).trim();
+      update.description = String(description).trim();
     }
     if (accentColor !== undefined) {
-      playlist.accentColor = accentColor;
+      update.accentColor = accentColor;
     }
 
-    await playlist.save();
-    return res.json({ playlist });
+    const updated = await Playlist.findOneAndUpdate(
+      { _id: req.params.id, owner: req.userId },
+      { $set: update },
+      { new: true, runValidators: true }
+    );
+    if (!updated) {
+      // Throw proper 404 or 403
+      await findOwnedPlaylist(req.params.id, req.userId);
+    }
+    return res.json({ playlist: updated });
   } catch (err) {
     return next(err);
   }
@@ -87,37 +95,57 @@ router.patch('/:id', async (req, res, next) => {
 
 router.delete('/:id', async (req, res, next) => {
   try {
-    const playlist = await findOwnedPlaylist(req.params.id, req.userId);
-    await playlist.deleteOne();
+    const deleted = await Playlist.findOneAndDelete({
+      _id: req.params.id,
+      owner: req.userId,
+    });
+    if (!deleted) {
+      await findOwnedPlaylist(req.params.id, req.userId);
+    }
     return res.json({ ok: true, id: req.params.id });
   } catch (err) {
     return next(err);
   }
 });
 
+// Atomic add: prevents duplicate tracks even under concurrent double-clicks
 router.post('/:id/tracks', async (req, res, next) => {
   try {
-    const playlist = await findOwnedPlaylist(req.params.id, req.userId);
     const track = sanitizeTrackPayload(req.body.track || req.body);
 
-    const alreadyAdded = playlist.tracks.some((t) => t.trackId === track.trackId);
-    if (!alreadyAdded) {
-      playlist.tracks.push({ ...track, addedAt: new Date() });
-      await playlist.save();
+    let updated = await Playlist.findOneAndUpdate(
+      {
+        _id: req.params.id,
+        owner: req.userId,
+        'tracks.trackId': { $ne: track.trackId },
+      },
+      { $push: { tracks: { ...track, addedAt: new Date() } } },
+      { new: true }
+    );
+
+    if (!updated) {
+      // Either already exists in playlist, doesn't exist, or belongs to another user
+      updated = await findOwnedPlaylist(req.params.id, req.userId);
     }
 
-    return res.status(201).json({ playlist });
+    return res.status(201).json({ playlist: updated });
   } catch (err) {
     return next(err);
   }
 });
 
+// Atomic remove using $pull
 router.delete('/:id/tracks/:trackId', async (req, res, next) => {
   try {
-    const playlist = await findOwnedPlaylist(req.params.id, req.userId);
-    playlist.tracks = playlist.tracks.filter((t) => t.trackId !== req.params.trackId);
-    await playlist.save();
-    return res.json({ playlist });
+    const updated = await Playlist.findOneAndUpdate(
+      { _id: req.params.id, owner: req.userId },
+      { $pull: { tracks: { trackId: req.params.trackId } } },
+      { new: true }
+    );
+    if (!updated) {
+      await findOwnedPlaylist(req.params.id, req.userId);
+    }
+    return res.json({ playlist: updated });
   } catch (err) {
     return next(err);
   }
@@ -143,9 +171,12 @@ router.put('/:id/reorder', async (req, res, next) => {
       reordered.push(remaining);
     }
 
-    playlist.tracks = reordered;
-    await playlist.save();
-    return res.json({ playlist });
+    const updated = await Playlist.findOneAndUpdate(
+      { _id: req.params.id, owner: req.userId },
+      { $set: { tracks: reordered } },
+      { new: true }
+    );
+    return res.json({ playlist: updated });
   } catch (err) {
     return next(err);
   }

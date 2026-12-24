@@ -10,10 +10,9 @@ const trackSchema = new mongoose.Schema(
     durationSec: { type: Number, default: 0 },
     coverUrl: { type: String, default: '' },
     streamUrl: { type: String, required: true },
-    videoId: { type: String, default: '' },
     source: {
       type: String,
-      enum: ['youtube', 'audius', 'jamendo', 'deezer', 'itunes', 'curated'],
+      enum: ['jiosaavn', 'curated', 'custom'],
       default: 'curated',
     },
     isPreview: { type: Boolean, default: false },

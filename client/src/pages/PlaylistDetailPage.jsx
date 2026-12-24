@@ -38,7 +38,7 @@ export default function PlaylistDetailPage() {
   }, [id]);
 
   if (loading) {
-    return <div className="h-64 rounded-3xl bg-white animate-pulse" />;
+    return <div className="h-64 rounded-xl bg-white border border-stone-900/10" />;
   }
 
   if (!playlist) {
@@ -92,7 +92,7 @@ export default function PlaylistDetailPage() {
 
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
-            <span className={`inline-block px-3 py-1 rounded-full text-xs font-bold ${theme.pill}`}>
+            <span className={`inline-block px-2.5 py-1 rounded-md text-xs font-semibold ${theme.pill}`}>
               {tracks.length} tracks
             </span>
             <h1 className="font-display font-bold text-3xl text-stone-900 mt-2">{playlist.name}</h1>
@@ -106,7 +106,7 @@ export default function PlaylistDetailPage() {
               <button
                 type="button"
                 onClick={() => playTrack(tracks[0], tracks)}
-                className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-full ${theme.accent} text-sm font-bold shadow-sm cursor-pointer`}
+                className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-lg ${theme.accent} text-sm font-semibold cursor-pointer`}
               >
                 <Play className="w-4 h-4 fill-current" />
                 <span>Play All</span>
@@ -115,7 +115,7 @@ export default function PlaylistDetailPage() {
             <button
               type="button"
               onClick={() => setEditOpen(true)}
-              className="p-2.5 rounded-full bg-white/80 hover:bg-white text-stone-800 cursor-pointer"
+              className="p-2.5 rounded-lg bg-white hover:bg-stone-50 text-stone-800 border border-stone-900/10 cursor-pointer"
               title="Rename / customize"
             >
               <Pencil className="w-4 h-4" />
@@ -123,7 +123,7 @@ export default function PlaylistDetailPage() {
             <button
               type="button"
               onClick={handleDelete}
-              className="p-2.5 rounded-full bg-white/80 hover:bg-red-50 text-red-600 cursor-pointer"
+              className="p-2.5 rounded-lg bg-white hover:bg-red-50 text-red-600 border border-stone-900/10 cursor-pointer"
               title="Delete playlist"
             >
               <Trash2 className="w-4 h-4" />

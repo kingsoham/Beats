@@ -18,37 +18,37 @@ router.get('/', async (req, res, next) => {
   }
 });
 
+// Atomic upsert: avoids duplicate-key races under concurrent clicks
 router.post('/', async (req, res, next) => {
   try {
     const track = sanitizeTrackPayload(req.body.track || req.body);
-    const existing = await Favorite.findOne({ user: req.userId, trackId: track.trackId });
-    if (existing) {
-      return res.json({ favorite: existing, favorited: true });
-    }
-    const favorite = await Favorite.create({
-      user: req.userId,
-      trackId: track.trackId,
-      track,
-    });
+    const favorite = await Favorite.findOneAndUpdate(
+      { user: req.userId, trackId: track.trackId },
+      { $setOnInsert: { user: req.userId, trackId: track.trackId, track, addedAt: new Date() } },
+      { upsert: true, new: true }
+    );
     return res.status(201).json({ favorite, favorited: true });
   } catch (err) {
     return next(err);
   }
 });
 
+// Atomic toggle: delete first in a single operation; if absent, upsert atomically
 router.post('/toggle', async (req, res, next) => {
   try {
     const track = sanitizeTrackPayload(req.body.track || req.body);
-    const existing = await Favorite.findOne({ user: req.userId, trackId: track.trackId });
-    if (existing) {
-      await Favorite.deleteOne({ _id: existing._id });
-      return res.json({ favorited: false, trackId: track.trackId });
-    }
-    const favorite = await Favorite.create({
+    const deleted = await Favorite.findOneAndDelete({
       user: req.userId,
       trackId: track.trackId,
-      track,
     });
+    if (deleted) {
+      return res.json({ favorited: false, trackId: track.trackId });
+    }
+    const favorite = await Favorite.findOneAndUpdate(
+      { user: req.userId, trackId: track.trackId },
+      { $setOnInsert: { user: req.userId, trackId: track.trackId, track, addedAt: new Date() } },
+      { upsert: true, new: true }
+    );
     return res.status(201).json({ favorited: true, favorite, trackId: track.trackId });
   } catch (err) {
     return next(err);

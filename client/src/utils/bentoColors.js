@@ -1,43 +1,43 @@
 export const BENTO_PALETTE = {
   coral: {
-    bg: 'bg-[#FFE4DC]',
-    accent: 'bg-[#FF6B4A] text-white',
-    pill: 'bg-[#FF6B4A]/15 text-[#C83E20]',
-    dot: 'bg-[#FF6B4A]',
-    ring: 'ring-[#FF6B4A]',
-    label: 'Coral Punch',
+    bg: 'bg-[#FBEAE4]',
+    accent: 'bg-[#D94826] text-white',
+    pill: 'bg-[#D94826]/12 text-[#9A2F16]',
+    dot: 'bg-[#D94826]',
+    ring: 'ring-[#D94826]',
+    label: 'Terracotta',
   },
   mint: {
-    bg: 'bg-[#DCF8EA]',
-    accent: 'bg-[#10B981] text-white',
-    pill: 'bg-[#10B981]/15 text-[#047857]',
-    dot: 'bg-[#10B981]',
-    ring: 'ring-[#10B981]',
-    label: 'Mint Fizz',
+    bg: 'bg-[#E3F2EA]',
+    accent: 'bg-[#0F766E] text-white',
+    pill: 'bg-[#0F766E]/12 text-[#0F524C]',
+    dot: 'bg-[#0F766E]',
+    ring: 'ring-[#0F766E]',
+    label: 'Sage',
   },
   amber: {
-    bg: 'bg-[#FFF2C6]',
-    accent: 'bg-[#F59E0B] text-white',
-    pill: 'bg-[#F59E0B]/20 text-[#B45309]',
-    dot: 'bg-[#F59E0B]',
-    ring: 'ring-[#F59E0B]',
-    label: 'Buttercream',
+    bg: 'bg-[#FAF0D7]',
+    accent: 'bg-[#B45309] text-white',
+    pill: 'bg-[#B45309]/12 text-[#78350F]',
+    dot: 'bg-[#B45309]',
+    ring: 'ring-[#B45309]',
+    label: 'Ochre',
   },
   sky: {
-    bg: 'bg-[#DFF1FF]',
-    accent: 'bg-[#0EA5E9] text-white',
-    pill: 'bg-[#0EA5E9]/15 text-[#0369A1]',
-    dot: 'bg-[#0EA5E9]',
-    ring: 'ring-[#0EA5E9]',
-    label: 'Sky Pop',
+    bg: 'bg-[#E4EEF5]',
+    accent: 'bg-[#0369A1] text-white',
+    pill: 'bg-[#0369A1]/12 text-[#075985]',
+    dot: 'bg-[#0369A1]',
+    ring: 'ring-[#0369A1]',
+    label: 'Steel Blue',
   },
   lilac: {
-    bg: 'bg-[#F1E6FF]',
-    accent: 'bg-[#8B5CF6] text-white',
-    pill: 'bg-[#8B5CF6]/15 text-[#6D28D9]',
-    dot: 'bg-[#8B5CF6]',
-    ring: 'ring-[#8B5CF6]',
-    label: 'Lilac Haze',
+    bg: 'bg-[#ECECE7]',
+    accent: 'bg-[#3F3F46] text-white',
+    pill: 'bg-[#3F3F46]/12 text-[#27272A]',
+    dot: 'bg-[#3F3F46]',
+    ring: 'ring-[#3F3F46]',
+    label: 'Charcoal',
   },
 };
 
@@ -55,10 +55,7 @@ export function formatTime(seconds) {
 }
 
 export function formatSourceLabel(source, isPreview) {
-  if (source === 'youtube') return 'Full · YouTube';
-  if (source === 'audius') return 'Full · Audius';
-  if (source === 'jamendo') return 'Full · Jamendo';
-  if (source === 'deezer') return '30s · Deezer';
-  if (source === 'itunes') return '30s · Preview';
-  return isPreview ? '30s Preview' : 'Open Stream';
+  if (source === 'jiosaavn') return 'Full Track';
+  if (source === 'curated') return 'Local Track';
+  return isPreview ? 'Preview' : 'Stream';
 }

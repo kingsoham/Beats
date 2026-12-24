@@ -19,6 +19,10 @@ const trackCacheSchema = new mongoose.Schema({
     type: [trackSchema],
     default: [],
   },
+  payload: {
+    type: mongoose.Schema.Types.Mixed,
+    default: null,
+  },
   expiresAt: {
     type: Date,
     required: true,

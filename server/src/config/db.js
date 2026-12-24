@@ -11,11 +11,16 @@ async function connectDB(uriOverride) {
   let uri = uriOverride || env.mongodbUri;
 
   if (!uri) {
+    if (env.nodeEnv === 'production') {
+      throw new Error('MONGODB_URI is required in production. Refusing to start with in-memory DB.');
+    }
     const { MongoMemoryServer } = require('mongodb-memory-server');
     memoryServer = await MongoMemoryServer.create();
     uri = memoryServer.getUri();
     if (env.nodeEnv !== 'test') {
-      console.log('MONGODB_URI not set -> running in-memory MongoDB for local dev');
+      console.warn(
+        '[WARNING] MONGODB_URI not set. Using in-memory MongoDB; all data will be lost on restart.'
+      );
     }
   }
 

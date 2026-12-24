@@ -1,4 +1,5 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const PlayHistory = require('../models/PlayHistory');
 const { requireAuth } = require('../middleware/auth');
 const { sanitizeTrackPayload } = require('../utils/trackPayload');
@@ -34,37 +35,39 @@ router.post('/', async (req, res, next) => {
   }
 });
 
+// Server-side MongoDB aggregation pipeline instead of loading all plays into Node memory
 router.get('/stats', async (req, res, next) => {
   try {
     const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-    const plays = await PlayHistory.find({
-      user: req.userId,
-      playedAt: { $gte: sevenDaysAgo },
-    }).lean();
+    const userObjectId = new mongoose.Types.ObjectId(req.userId);
 
-    const artistCounts = {};
-    const genreCounts = {};
-    for (const item of plays) {
-      const artist = item.track?.artist;
-      const genre = item.track?.genre;
-      if (artist) artistCounts[artist] = (artistCounts[artist] || 0) + 1;
-      if (genre) genreCounts[genre] = (genreCounts[genre] || 0) + 1;
-    }
-
-    const topArtists = Object.entries(artistCounts)
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 5)
-      .map(([name, playsCount]) => ({ name, plays: playsCount }));
-
-    const topGenres = Object.entries(genreCounts)
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 5)
-      .map(([name, playsCount]) => ({ name, plays: playsCount }));
+    const [agg] = await PlayHistory.aggregate([
+      { $match: { user: userObjectId, playedAt: { $gte: sevenDaysAgo } } },
+      {
+        $facet: {
+          total: [{ $count: 'count' }],
+          topArtists: [
+            { $match: { 'track.artist': { $exists: true, $ne: '' } } },
+            { $group: { _id: '$track.artist', plays: { $sum: 1 } } },
+            { $sort: { plays: -1 } },
+            { $limit: 5 },
+            { $project: { _id: 0, name: '$_id', plays: 1 } },
+          ],
+          topGenres: [
+            { $match: { 'track.genre': { $exists: true, $ne: '' } } },
+            { $group: { _id: '$track.genre', plays: { $sum: 1 } } },
+            { $sort: { plays: -1 } },
+            { $limit: 5 },
+            { $project: { _id: 0, name: '$_id', plays: 1 } },
+          ],
+        },
+      },
+    ]);
 
     return res.json({
-      weeklyPlays: plays.length,
-      topArtists,
-      topGenres,
+      weeklyPlays: agg?.total?.[0]?.count || 0,
+      topArtists: agg?.topArtists || [],
+      topGenres: agg?.topGenres || [],
     });
   } catch (err) {
     return next(err);
